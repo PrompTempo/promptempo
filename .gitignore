@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.coverage
+.pytest_cache/
+.ruff_cache/
+.venv/
+web/node_modules/
+web/dist/
+# your own data, for npm run dev
+web/dev-data/

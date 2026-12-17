@@ -1,0 +1,52 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "promptempo"
+dynamic = ["version"]
+description = "Usage, cost and habits across every AI coding tool on your machine: local dashboard, CLI, TUI, share posters and signed stats."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "LGPL-3.0-or-later"
+license-files = ["LICENSE.md", "COPYING", "COPYING.LESSER"]
+authors = [{ name = "Amol Venkataraman" }]
+keywords = ["ai", "llm", "claude-code", "cursor", "codex", "usage", "cost", "dashboard"]
+classifiers = [
+  "Environment :: Console",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+]
+dependencies = [
+  "rich>=13.7",
+  "textual>=0.60",
+  "cryptography>=42",
+  "pillow>=10.0",
+  "zstandard>=0.22; python_version < '3.14'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.urls]
+Homepage = "https://promptempo.com"
+Source = "https://github.com/PrompTempo/promptempo"
+Changelog = "https://github.com/PrompTempo/promptempo/blob/HEAD/CHANGELOG.md"
+Issues = "https://github.com/PrompTempo/promptempo/issues"
+
+[project.scripts]
+promptempo = "promptempo.cli:main"
+pt = "promptempo.cli:main"
+
+[tool.hatch.version]
+path = "src/promptempo/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/promptempo"]
+
+[tool.hatch.build.targets.sdist]
+# A list of what goes in, so local notes can't slip into the source package.
+include = ["/src", "/tests", "/scripts/*.py", "/scripts/install.*", "/docs/guide", "/docs/protocol.md", "/docs/data-contract.md", "/web/src", "/web/index.html", "/web/*.json", "/web/*.ts", "/README.md", "/CHANGELOG.md", "/LICENSE.md", "/COPYING", "/COPYING.LESSER"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

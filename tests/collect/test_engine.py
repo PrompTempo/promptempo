@@ -116,4 +116,4 @@ def test_times_with_any_fraction(text):
 
 def test_a_neighbours_home_folder_is_not_yours(home):
     assert util.clean_project(str(home) + "ville/secret/App") == "App"
-    assert util.clean_project(str(home / "secret/App")) == "secret/App"
+    assert util.clean_project(str(home / "secret/App")) == os.path.join("secret", "App")

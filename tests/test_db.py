@@ -1,6 +1,7 @@
 """The database: who can read it, upgrades, and never touching another tool's."""
 import os
 import sqlite3
+import sys
 import stat
 
 import pytest
@@ -73,7 +74,7 @@ def their_db(path, wal):
 
 @pytest.mark.parametrize("wal", [True, False])
 def test_reading_another_tools_database_leaves_no_trace(tmp_path, wal):
-    path = tmp_path / "tool's #1 db?.sqlite"
+    path = tmp_path / f"tool's #1 db{'' if sys.platform == 'win32' else '?'}.sqlite"           # Windows allows no ? in a name
     their_db(path, wal).close()
     before = path.read_bytes(), path.stat().st_mtime_ns
     con = db.open_readonly(path, theirs=True)

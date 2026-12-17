@@ -18,7 +18,7 @@ def test_guide_matches_the_code():
     want = load().build()
     stale = [n for n, text in want.items() if not (GUIDE / n).exists() or (GUIDE / n).read_text() != text]
     assert not stale, "run: python scripts/build_docs.py"
-    assert {str(p.relative_to(GUIDE)) for p in GUIDE.rglob("*") if p.is_file()} == set(want)
+    assert {p.relative_to(GUIDE).as_posix() for p in GUIDE.rglob("*") if p.is_file()} == set(want)
 
 
 def test_links_and_images_exist():

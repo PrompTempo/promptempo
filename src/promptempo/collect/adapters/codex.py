@@ -52,7 +52,7 @@ class Codex(Adapter):
         m = UUID.search(os.path.basename(f))
         sid = m.group(1) if m else os.path.basename(f).split(".jsonl")[0]
         was = self.saved(c, sid)
-        ctx = {"sid": sid, "model": was.get("model"), "root": was.get("root") or sid, "device": device}
+        ctx = {"sid": sid, "model": was.get("model"), "root": was.get("root") or sid, "agent": was.get("agent"), "device": device}
         if f.endswith(".zst"):
             with c.changed_file(f, self.id) as data:
                 text = unzstd(data) if data else b""
@@ -84,9 +84,10 @@ class Codex(Adapter):
             sid = ctx["sid"] = str(p.get("id") or sid)
             parent = p.get("forked_from_id") or p.get("parent_thread_id") or sub(p, "source", "subagent", "thread_spawn").get("parent_thread_id")
             ctx["root"] = (self.saved(c, parent).get("root") or parent) if parent else p.get("session_id") or sid
+            ctx["agent"] = p.get("thread_source") == "subagent" or bool(sub(p, "source", "subagent"))
             cwd = p.get("cwd")
             c.sess(self.id, sid, ts=iso_ts(p.get("timestamp")) or ts, project=clean_project(cwd), project_path=cwd, device=dev,
-                   meta={"root": ctx["root"]})
+                   meta={"root": ctx["root"], **({"agent": True} if ctx["agent"] else {})})
         elif t == "turn_context":
             if p.get("model"):
                 ctx["model"] = p["model"]
@@ -98,6 +99,8 @@ class Codex(Adapter):
                 if text.lstrip().startswith(INJECTED):
                     return
                 c.sess(self.id, sid, ts=ts, title=first_line(text), rank=1, device=dev)
+                if ctx["agent"]:
+                    return              # the main agent wrote it
                 c.msg(self.id, f"{root}:u:{item.get('id') or stamp}:{len(text)}", sid, ts, "user", len(text), device=dev)
             elif pt == "agent_message" or item.get("type") == "AgentMessage":
                 c.msg(self.id, f"{root}:a:{item.get('id') or stamp}", sid, ts, "assistant", device=dev)

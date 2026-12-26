@@ -80,7 +80,7 @@ class Pi(Transcripts):
 
     def collect(self, c):
         for root in self.roots(c.cfg):
-            for f in matches(root.path, "**", "*.jsonl"):
+            for f in sorted(matches(root.path, "**", "*.jsonl"), key=os.path.basename):     # by date, so a fork's copies stay with the original
                 self.jsonl(c, f, root.device)
 
 
@@ -106,7 +106,8 @@ class OpenClaw(Transcripts):
 
     def events(self, c, con, since, dev):
         ctxs: dict = {}
-        for sid, text, packed in con.execute("SELECT session_id, event_json, event_zstd FROM transcript_events WHERE created_at>=? "
+        zstd = "event_zstd" if any(r[1] == "event_zstd" for r in con.execute("PRAGMA table_info(transcript_events)")) else "NULL"     # 2026.9 has none
+        for sid, text, packed in con.execute(f"SELECT session_id, event_json, {zstd} FROM transcript_events WHERE created_at>=? "
                                              "ORDER BY session_id, seq", (int(since * 1000),)):
             d = obj(text if text is not None else unzstd(packed))
             if d:

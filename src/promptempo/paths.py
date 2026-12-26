@@ -121,6 +121,11 @@ def codex_dir() -> Path:
     return _env_path("CODEX_HOME") or HOME / ".codex"
 
 
+def dot_local(app: str) -> Path:
+    """For tools that use ~/.local/share on Windows too: opencode and Kilo Code, through the xdg-basedir package."""
+    return (_env_path("XDG_DATA_HOME") or HOME / ".local" / "share") / app
+
+
 def xdg_data(app: str) -> Path:
     if SYSTEM == "Windows":
         return (_env_path("LOCALAPPDATA") or HOME / "AppData" / "Local") / app

@@ -2,7 +2,8 @@
 
 dev_data/devdata.sqlite, table tokens_generated, has one row per model call: Continue's own estimate of
 prompt and generated tokens, with no session, cache or cost. sessions/<id>.json has the conversations,
-without per-message times, so everything in one is dated by when it was created.
+without per-message times, so everything in one is dated by when it was created. The CLI (cn) writes no dev_data, but
+keeps each reply's real usage in its session; prompt_tokens there leaves the cache out.
 """
 from __future__ import annotations
 
@@ -49,5 +50,9 @@ class Continue(Adapter):
                 c.msg(self.id, f"{sid}:{i}", sid, ts, "user", len(text), device=dev)
             elif m.get("role") == "assistant":
                 c.msg(self.id, f"{sid}:{i}", sid, ts, "assistant", device=dev)
+                if u := sub(m, "usage"):
+                    cache = sub(u, "prompt_tokens_details")
+                    c.usage(self.id, f"{sid}:{i}", sid, ts, bare_model(u.get("model")), u.get("prompt_tokens"), u.get("completion_tokens"),
+                            cache.get("cache_read_tokens"), cache.get("cache_write_tokens"), device=dev)
                 for j, t in enumerate(dicts(m.get("toolCalls"))):
                     c.toolcall(self.id, t.get("id") or f"{sid}:{i}:{j}", sid, ts, sub(t, "function").get("name"), device=dev)

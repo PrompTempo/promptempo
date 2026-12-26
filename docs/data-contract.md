@@ -39,7 +39,7 @@ by **index** in compact rows. Days are local calendar days; `d` below is an inde
 ```jsonc
 {
   "contract": 1,
-  "app": {"name": "promptempo", "display": "Promptempo", "version": "0.1.0", "tagline": "..."},
+  "app": {"name": "promptempo", "display": "Promptempo", "version": "0.2.0", "tagline": "..."},
   "generated": "2026-06-30 12:00", "generated_ts": 1782820800.0, "today": "2026-06-30",
   "device": "laptop",                         // this machine's label
 

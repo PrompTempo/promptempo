@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 
 from ... import paths
+from ...db import h64
 from ..base import Adapter, Root
 from ..util import clean_project, dicts, first_line, iso_ts, matches, num, obj, sub, text_of
 
@@ -29,6 +30,23 @@ class Qwen(Adapter):
                 for f in matches(root.path, pat):
                     c.read_lines(f, self.id, lambda b, dev: self.line(c, b, dev, os.path.basename(f)[:-6]), root.device)
                     c.flush()
+            for f in matches(root.path, "usage", "token-usage-*.jsonl"):
+                c.read_lines(f, self.id, lambda b, dev: self.row(c, b, dev), root.device)
+
+    def row(self, c, b, dev):
+        """The monthly ledger has every call, also what the chats leave out: background memory calls and summing up a long chat."""
+        d = obj(b)
+        if d and d.get("id"):
+            n = lambda k: num(d.get(k))
+            use = max(0, n("inputTokens") - n("cachedTokens")), n("outputTokens"), n("cachedTokens")
+            sid, ts = d.get("sessionId"), iso_ts(d.get("timestamp"))
+            if not self.counted(c, sid, ts, use):
+                c.usage(self.id, d["id"], sid, ts, d.get("model") or "unknown-qwen", *use, reasoning=n("thoughtsTokens"), device=dev)
+
+    def counted(self, c, sid, ts, use, key=None) -> bool:
+        """Is this call here already, from the other log? They share no id, so the same counts within two minutes are the same call."""
+        return bool(ts and c.con.execute("SELECT 1 FROM usage WHERE tool=? AND sid=? AND inp=? AND out=? AND cread=? AND abs(ts-?)<120 AND h<>?",
+                                         (self.id, sid, *use, ts, h64(self.id, key))).fetchone())
 
     def line(self, c, b, dev, fallback):
         d = obj(b)
@@ -55,4 +73,5 @@ class Qwen(Adapter):
             if inp or out:
                 if think and n("totalTokenCount") == inp + out + think:
                     out += think
-                c.usage(self.id, key, sid, ts, d.get("model") or "unknown-qwen", max(0, inp - cached), out, cached, reasoning=think, device=dev)
+                if not self.counted(c, sid, ts, (max(0, inp - cached), out, cached), key):
+                    c.usage(self.id, key, sid, ts, d.get("model") or "unknown-qwen", max(0, inp - cached), out, cached, reasoning=think, device=dev)

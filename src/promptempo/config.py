@@ -32,6 +32,7 @@ DEFAULTS: dict[str, Any] = {
     "sources": {
         "disabled": [],                    # adapter ids to skip, e.g. ["cursor"]
         "extra_roots": {},                 # {"codex": [{"path": "~/laptop-copy/.codex", "device": "laptop", "account": "work"}]}
+        "estimate_deleted": False,         # estimate what Claude Code cost before the oldest log it still has; never shared
     },
     "pricing": {
         # Price lists fetched over HTTPS and merged in order: bundled < endpoints < overrides.

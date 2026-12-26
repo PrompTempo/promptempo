@@ -274,6 +274,12 @@ pt accounts 1 --plan 100                      # or per account
 
 If a model has no list price but the tool logged its own cost, that figure is used. If there's neither, the usage counts as $0 and shows up under `pt prices`.
 
+Claude Code deletes its logs after 30 days by default. Prompts from before that are still counted, from its prompt history. What they cost can only be estimated, from its own daily token totals. That's off until you ask for it, and an estimate is never published or sent to a company:
+
+```
+pt config set sources.estimate_deleted true
+```
+
 ## Terms
 
 {table(["Term", "Means"], [

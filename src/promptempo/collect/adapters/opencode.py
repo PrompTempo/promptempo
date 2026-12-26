@@ -22,7 +22,7 @@ class OpenCode(Adapter):
     patterns = ("storage/message/*/*.json", "opencode*.db")
 
     def default_roots(self):
-        return [Root(paths.xdg_data("opencode"))]
+        return [Root(paths.dot_local("opencode"))]
 
     def collect(self, c):
         for root in self.roots(c.cfg):
@@ -93,10 +93,16 @@ class OpenCode(Adapter):
                         self.session(c, sid, directory, title, a, b, dev)
                         if fk:
                             forks.add(sid)
+            # a fork starts with copies of the original's messages under new ids: they're older than the fork itself
+            began = dict(con.execute("SELECT id, time_created FROM session")) if "session" in tables else {}
+            skip = set()
             if "message" in tables:
+                skip = self.not_typed(con, tables, ms)
                 for mid, sid, created, data in con.execute("SELECT id, session_id, time_created, data FROM message WHERE time_updated>=?", (ms,)):
                     d = obj(data)
-                    if d:
+                    if num(sub(d, "time").get("created") or created) < num(began.get(sid)) - 1000:
+                        skip.add(mid)
+                    elif d and mid not in skip:
                         self.message(c, mid, sid, d, any_ts(sub(d, "time").get("created") or created), dev)
             if "part" in tables:
                 for pid, sid, created, data, role in con.execute(
@@ -107,7 +113,8 @@ class OpenCode(Adapter):
                         c.toolcall(self.id, d.get("callID") or pid, sid, any_ts(created), d.get("tool"), device=dev)
                     elif role == "user" and not d.get("synthetic") and d.get("text"):
                         mid = con.execute("SELECT message_id FROM part WHERE id=?", (pid,)).fetchone()[0]
-                        c.msg(self.id, mid, sid, any_ts(created), "user", len(str(d["text"])), device=dev)
+                        if mid not in skip:
+                            c.msg(self.id, mid, sid, any_ts(created), "user", len(str(d["text"])), device=dev)
             if "session_message" in tables:
                 self.v2(c, con, ms, forks, dev)
             if "session_part" in tables:
@@ -115,6 +122,23 @@ class OpenCode(Adapter):
                     row = con.execute("SELECT time_created FROM session_message WHERE id=?", (mid,)).fetchone()
                     if row and row[0] >= ms - 86_400_000:
                         c.toolcall(self.id, call or f"{mid}:{i}", sid, any_ts(row[0]), (obj(data) or {}).get("name"), device=dev)
+
+    @staticmethod
+    def not_typed(con, tables, ms) -> set:
+        """'user' messages nobody typed: a compaction, the "continue" after it, and what an agent asks a subagent."""
+        asked = {mid: sid for mid, sid, data in con.execute("SELECT id, session_id, data FROM message WHERE time_updated>=?", (ms,))
+                 if (obj(data) or {}).get("role") == "user"}
+        out, kinds = set(), {}
+        if "part" in tables:
+            for mid in asked:
+                for (data,) in con.execute("SELECT data FROM part WHERE message_id=?", (mid,)):
+                    d = obj(data) or {}
+                    kinds.setdefault(mid, set()).add("compaction" if d.get("synthetic") else d.get("type"))
+            out = {mid for mid, k in kinds.items() if k == {"compaction"}}
+        if "session" in tables and "parent_id" in {r[1] for r in con.execute("PRAGMA table_info(session)")}:
+            agents = {sid for (sid,) in con.execute("SELECT id FROM session WHERE parent_id IS NOT NULL")}
+            out |= {mid for mid, sid in asked.items() if sid in agents}
+        return out
 
     def v2(self, c, con, ms, forks, dev):
         # rows have no update time, so look a day further back for replies that were still streaming

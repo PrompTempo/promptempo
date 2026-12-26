@@ -306,7 +306,7 @@ class Pricer:
         key, how = self.resolve(model)
         if not key:
             return None, None
-        p = self.price(key, inp + cr + cw5 + cw1, ts)
+        p = self.price(key, 0 if speed == "sum" else inp + cr + cw5 + cw1, ts)      # a sum of many requests isn't one long one
         i, o = float(p.get("input", 0)), float(p.get("output", 0))
         r = float(p["cache_read"]) if p.get("cache_read") is not None else i * 0.1
         mult = self.rules.get("fast", 2.0) if speed == "fast" else 1.0

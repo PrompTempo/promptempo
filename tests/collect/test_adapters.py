@@ -5,7 +5,8 @@ import sqlite3
 import pytest
 
 from conftest import T0, ag_gen, claude_rows, jsonl, make_antigravity_db, q
-from promptempo import core
+from promptempo import core, paths
+from promptempo.collect import all_adapters
 
 
 def test_claude_code_counts_and_cost(home, cfg):
@@ -167,3 +168,97 @@ def test_detection_reports_every_adapter(home, cfg):
     dets = {d.tool: d for d in core.detect(cfg)}
     assert dets["claude-code"].found and not dets["codex"].found
     assert dets["codex"].experimental and not dets["cursor"].token_data
+
+
+def test_cline_sessions(home, cfg):
+    """Cline 4 and its CLI, with a subagent and a message Cline wrote itself."""
+    d = home / ".cline/data/sessions/s1"
+    d.mkdir(parents=True)
+    (d / "s1.json").write_text(json.dumps({"session_id": "s1", "started_at": T0, "workspace_root": str(home / "repo"), "metadata": {"title": "Parser"}}))
+    text = lambda t: [{"type": "text", "text": t}]
+    reply = lambda i, **m: {"id": i, "role": "assistant", "ts": 1794000001000, "content": [{"type": "tool_use", "id": "call_1", "name": "run_commands"}],
+                            "modelInfo": {"id": "claude-opus-5-5"}, "metrics": m}
+    (d / "s1.messages.json").write_text(json.dumps({"sessionId": "s1", "messages": [
+        {"id": "a", "role": "user", "ts": 1794000000000, "content": text('<user_input mode="act">write it</user_input>')},
+        {"id": "b", "role": "user", "ts": 1794000000000, "content": text("[SYSTEM] carry on"), "metadata": {"userRunSpan": 0}},
+        reply("c", inputTokens=80, outputTokens=20, cacheReadTokens=30, cacheWriteTokens=40),
+        {"id": "e", "role": "user", "ts": 1794000002000, "content": [{"type": "tool_result", "tool_use_id": "call_1", "content": "hi"}]}]}))
+    (d / "agent_1.messages.json").write_text(json.dumps({"sessionId": "s1__agent_1", "messages": [
+        {"id": "f", "role": "user", "ts": 1794000001000, "content": text("look around")}, reply("g", inputTokens=5, outputTokens=6)]}))
+    core.collect(cfg)
+    assert q("SELECT tool, sid, model, inp, out, cread, cw5 FROM usage ORDER BY inp DESC") == [
+        ("cline", "s1", "claude-opus-5-5", 10, 20, 30, 40), ("cline", "s1", "claude-opus-5-5", 5, 6, 0, 0)]
+    assert q("SELECT chars FROM msgs WHERE role='user'") == [(8,)]
+    assert q("SELECT name FROM toolcalls") == [("run_commands",)] * 2
+    assert q("SELECT title, project FROM sessions") == [("Parser", "repo")]
+
+
+def test_roo_code(home, cfg):
+    """Its first message has no type of its own, and its tokensIn includes the cache."""
+    p = home / ".config/Code/User/globalStorage/rooveterinaryinc.roo-cline/tasks/t1/ui_messages.json"
+    p.parent.mkdir(parents=True)
+    p.write_text(json.dumps([{"ts": 1794000000000, "type": "say", "say": "text", "text": "write a parser"},
+                             {"ts": 1794000000500, "type": "say", "say": "api_req_started", "text": json.dumps(
+                                 {"apiProtocol": "anthropic", "tokensIn": 80, "tokensOut": 20, "cacheReads": 30, "cacheWrites": 40, "cost": 0.05})},
+                             {"ts": 1794000001000, "type": "say", "say": "text", "text": "Sure"}]))
+    core.collect(cfg)
+    assert q("SELECT role, chars FROM msgs ORDER BY ts") == [("user", 14), ("assistant", None)]
+    assert q("SELECT title FROM sessions") == [("write a parser",)]
+    assert q("SELECT inp, out, cread, cw5, cost FROM usage") == [(10, 20, 30, 40, 0.05)]
+
+
+def test_kilo_code_database(home, cfg):
+    """Kilo Code 7 keeps opencode's database under its own name."""
+    p = home / ".local/share/kilo/kilo.db"
+    p.parent.mkdir(parents=True)
+    con = sqlite3.connect(p)
+    con.execute("CREATE TABLE session(id, directory, title, time_created, time_updated)")
+    con.execute("CREATE TABLE message(id, session_id, time_created, time_updated, data)")
+    ms = 1794000000000
+    con.execute("INSERT INTO session VALUES ('k1', ?, 'Parser', ?, ?)", (str(home / "repo"), ms, ms))
+    con.execute("INSERT INTO message VALUES ('m1', 'k1', ?, ?, ?)", (ms, ms, json.dumps({
+        "role": "assistant", "modelID": "claude-opus-5-5", "providerID": "anthropic", "tokens": {"input": 10, "output": 20, "cache": {"read": 30, "write": 40}}})))
+    con.commit()
+    con.close()
+    core.collect(cfg)
+    assert q("SELECT tool, model, inp, out, cread, cw5 FROM usage") == [("kilo-code", "claude-opus-5-5", 10, 20, 30, 40)]
+    assert q("SELECT tool, title, project FROM sessions") == [("kilo-code", "Parser", "repo")]
+
+
+def test_continue_cli_usage(home, cfg):
+    d = home / ".continue/sessions"
+    d.mkdir(parents=True)
+    (d / "sessions.json").write_text(json.dumps([{"sessionId": "n1", "dateCreated": "1794000000000"}]))
+    (d / "n1.json").write_text(json.dumps({"sessionId": "n1", "title": "Parser", "history": [
+        {"message": {"role": "user", "content": "write it"}},
+        {"message": {"role": "assistant", "content": "ok", "usage": {"model": "claude-opus-5-5", "prompt_tokens": 10, "completion_tokens": 20,
+                                                                      "prompt_tokens_details": {"cache_read_tokens": 30, "cache_write_tokens": 40}}}}]}))
+    core.collect(cfg)
+    assert q("SELECT tool, model, inp, out, cread, cw5 FROM usage") == [("continue", "claude-opus-5-5", 10, 20, 30, 40)]
+
+
+def test_vscode_copilot_credits(home, cfg):
+    d = home / ".config/Code/User/globalStorage/emptyWindowChatSessions"
+    d.mkdir(parents=True)
+    (d / "s1.json").write_text(json.dumps({"sessionId": "s1", "creationDate": 1794000000000, "requests": [
+        {"requestId": "r1", "timestamp": 1794000000000, "message": {"text": "write it"}, "response": [{"value": "ok"}],
+         "promptTokens": 9000, "completionTokens": 50, "copilotCredits": 12.5},
+        {"requestId": "r2", "timestamp": 1794000001000, "message": {"text": "and test it"}, "response": [{"value": "ok"}]}]}))
+    core.collect(cfg)
+    assert q("SELECT tool, inp, out, cost FROM usage") == [("vscode-copilot", 0, 0, 0.125)]
+
+
+@pytest.mark.parametrize("tool, folder", [("opencode", "opencode"), ("kilo-code", "kilo")])
+def test_windows_folders_of_opencode_and_kilo(home, monkeypatch, tool, folder):
+    """Both use ~/.local/share on Windows as well, not AppData."""
+    monkeypatch.setattr(paths, "SYSTEM", "Windows")
+    monkeypatch.setenv("LOCALAPPDATA", str(home / "AppData/Local"))
+    adapter = next(a for a in all_adapters() if a.id == tool)
+    assert adapter.default_roots()[0].path == home / ".local/share" / folder
+
+
+def test_antigravity_cli(home, cfg):
+    make_antigravity_db(home / ".gemini/antigravity-cli/conversations/c3.db", steps=[(0, 15, 1794000000)],
+                        gens=[(0, ag_gen(10, 20, 30, "gemini-3.8-flash", 0))])
+    core.collect(cfg)
+    assert q("SELECT sid, inp, out, cread FROM usage") == [("c3", 10, 20, 30)]

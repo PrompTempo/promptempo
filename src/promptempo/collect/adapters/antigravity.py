@@ -1,4 +1,4 @@
-"""Google Antigravity: <root>/antigravity[-ide]/ under ~/.gemini.
+"""Google Antigravity, its IDE and its CLI (agy): <root>/antigravity[-ide|-cli]/ under ~/.gemini.
 
 conversations/<id>.db  SQLite per conversation. gen_metadata rows are protobuf: field 1.4 holds usage
                        {2: input, 3: output, 5: cache read}, 1.19 the model id, 1.20 a key/value map
@@ -18,7 +18,7 @@ from ... import paths
 from ..base import Adapter, Root
 from ..util import clean_project, dicts, first_line, full_path, iso_ts, matches, obj, pb
 
-SUBDIRS = ("antigravity", "antigravity-ide")
+SUBDIRS = ("antigravity", "antigravity-ide", "antigravity-cli")
 
 
 def gen_record(data: bytes):

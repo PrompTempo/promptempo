@@ -39,7 +39,9 @@ class Kimi(Adapter):
                 if state.exists():
                     with c.changed_file(state, self.id) as data:
                         c.sess(self.id, sid, title=(obj(data) or {}).get("title"), rank=3, latest=True, device=root.device)
-                c.read_lines(f, self.id, lambda b, x: self.line(c, b, x), {"sid": sid, "agent": agent, "device": root.device, "n": 0})
+                info = obj(read_small(state)) or {}
+                began = any_ts(info.get("createdAt")) if info.get("forkedFrom") else None       # a fork starts with a copy of the original's log
+                c.read_lines(f, self.id, lambda b, x: self.line(c, b, x), {"sid": sid, "agent": agent, "device": root.device, "n": 0, "began": began})
                 c.flush()
 
     @staticmethod
@@ -58,6 +60,8 @@ class Kimi(Adapter):
         if isinstance(d.get("message"), dict):
             return self.old(c, d["message"], any_ts(d.get("timestamp")), ctx)
         t, sid, dev, ts = d.get("type"), ctx["sid"], ctx["device"], any_ts(d.get("time"))
+        if ts and ctx["began"] and ts <= ctx["began"]:
+            return
         key = f"{sid}:{ctx['agent']}:{d.get('time')}"
         if ts:
             c.sess(self.id, sid, ts=ts, device=dev)

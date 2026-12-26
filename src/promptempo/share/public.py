@@ -17,7 +17,7 @@ FAMILY = re.compile(r"(claude|gpt|chatgpt|codex|o\d|gemini|gemma|grok|deepseek|q
                     r"codestral|devstral|magistral|pixtral|command|nova|phi|nemotron|granite|jamba|ernie|doubao|hunyuan|composer|swe|muse|mercury|mimo|mai)"
                     r"\d{0,2}(\.\d{1,2})?")
 PART = re.compile(r"v?\d{1,4}(\.\d{1,2}){0,2}|(20)?2\d{5}|[rkmv]\d(\.\d)?|\d{1,4}x?\d{0,3}[bkm]|a\d{1,3}b|"
-                  r"opus|sonnet|haiku|fable|mythos|instant|argon|carbon|hydrogen|neon|astra|luna|sol|terra|ember|spark|wonder|flash|flashx|airx|"
+                  r"opus|sonnet|haiku|fable|mythos|instant|argon|carbon|hydrogen|neon|helium|astra|luna|sol|terra|ember|spark|wonder|flash|flashx|airx|"
                   r"4o|r7b|[arx]|micro|premier|lightning|seed|mamba|build|non|pro|ultra|lite|nano|mini|max|turbo|preview|latest|exp|experimental|"
                   r"thinking|reasoner|reasoning|chat|coder|code|codex|instruct|vision|audio|image|high|medium|low|fast|live|plus|"
                   r"small|large|tiny|base|maverick|scout|distill|oss|it|air|next|highspeed|for|coding|nemo")

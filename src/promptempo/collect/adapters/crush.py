@@ -42,6 +42,7 @@ class Crush(Adapter):
                     c.flush()
 
     def database(self, c, con, since, cwd, dev):
+        agents = {sid for (sid,) in con.execute("SELECT id FROM sessions WHERE parent_session_id IS NOT NULL")}
         for sid, parent, title, cost, a, b in con.execute(
                 "SELECT id, parent_session_id, title, cost, created_at, updated_at FROM sessions WHERE updated_at>=?", (since,)):
             c.sess(self.id, sid, ts=any_ts(a), project=clean_project(cwd), project_path=cwd, title=title, rank=2, latest=True, device=dev)
@@ -50,7 +51,7 @@ class Crush(Adapter):
                 c.cumulative(self.id, sid, any_ts(b), "unknown-crush", ext_cost=cost, device=dev)
         for mid, sid, role, parts, ts in con.execute("SELECT id, session_id, role, parts, created_at FROM messages WHERE created_at>=?", (since,)):
             items, ts = dicts(parsed(parts)), any_ts(ts)
-            if role == "user":
+            if role == "user" and sid not in agents:        # a subagent's prompt was written by the main agent
                 text = "\n".join(str(sub(x, "data").get("text") or "") for x in items if x.get("type") == "text")
                 c.sess(self.id, sid, title=first_line(text), rank=1, device=dev)
                 c.msg(self.id, mid, sid, ts, "user", len(text), device=dev)

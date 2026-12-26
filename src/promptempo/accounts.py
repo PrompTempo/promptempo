@@ -11,7 +11,7 @@ Settings live in config under accounts.<id>: {name, share, sync, plan_usd_month,
 stays in the settings file on this computer: it's only there so you recognise the account.
 
 `scoped()` is the only way data reaches a profile, a card or a company. It opens the database with the tables replaced
-by views that leave out the accounts you didn't allow and blank what's private: titles, paths, projects, computers,
+by views that leave out the accounts you didn't allow and estimated usage, and blank what's private: titles, paths, projects, computers,
 accounts and MCP server names. So a mistake further on has nothing private to pass along.
 """
 from __future__ import annotations
@@ -25,6 +25,7 @@ import sqlite3
 import time
 
 from .collect import tool_names
+from .collect.claude_deleted import ESTIMATE
 from .config import Config
 from .db import h64
 from .share.public import model_ids
@@ -179,7 +180,7 @@ def scoped(con, cfg: Config, purpose: str = "share"):
     path = con.execute("SELECT file FROM pragma_database_list WHERE name='main'").fetchone()[0]
     res = Resolver(con, cfg)
     sids = con.execute("SELECT tool, sid FROM sessions UNION SELECT tool, sid FROM usage UNION SELECT tool, sid FROM msgs").fetchall()
-    hidden = sorted((t, s) for t, s in sids if not all(res.allowed(a, purpose) for a in res.all_of(t, s)))
+    hidden = sorted((t, s) for t, s in sids if s.startswith(ESTIMATE) or not all(res.allowed(a, purpose) for a in res.all_of(t, s)))
     share = purpose == "share"
     new = sqlite3.connect(path, timeout=30)
     new.execute("CREATE TEMP TABLE pt_hidden(tool TEXT, sid TEXT, PRIMARY KEY(tool, sid)) WITHOUT ROWID")

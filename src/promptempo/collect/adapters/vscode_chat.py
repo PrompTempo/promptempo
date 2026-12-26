@@ -2,7 +2,10 @@
 
 <User>/workspaceStorage/<hash>/chatSessions/<id>.json|.jsonl and
 <User>/globalStorage/emptyWindowChatSessions/<id>.json|.jsonl. The .jsonl form is a mutation log
-(kind 0 = initial state, 1 = set, 2 = append). No token counts are stored, so these are chats only.
+(kind 0 = initial state, 1 = set, 2 = append).
+
+Since Copilot bills by usage, a request can carry copilotCredits: what the whole turn cost, 100 to the dollar. That's
+counted, as a cost only. The tokens aren't: promptTokens is the turn's last model call alone, and doesn't say how much of it was cached.
 """
 from __future__ import annotations
 
@@ -11,6 +14,8 @@ import os
 from ... import paths
 from ..base import Adapter, Root
 from ..util import any_ts, clean_project, dicts, first_line, full_path, matches, obj, read_small, sub
+
+CREDITS = 100           # to the dollar
 
 
 def chat_files(user_dir) -> list[str]:
@@ -70,6 +75,9 @@ def _chat(c, tool: str, path: str, state: dict, dev):
         c.msg(tool, f"{rid}:u", sid, ts, "user", len(text), device=dev)
         if r.get("response"):
             c.msg(tool, f"{rid}:a", sid, ts, "assistant", device=dev)
+        credits = r.get("copilotCredits")
+        if isinstance(credits, (int, float)) and credits > 0:
+            c.usage(tool, rid, sid, ts, "unknown-copilot", ext_cost=credits / CREDITS, device=dev)
 
 
 class VSCodeCopilot(Adapter):

@@ -2,6 +2,21 @@
 
 Versions are numbered `major.minor.patch`. A new minor version can change commands or files, a patch only fixes things.
 
+## Not released yet
+
+- Adds prices for Claude Opus 5.6 and Sonnet 5.6, which showed as $0.
+- Counts Cline 4, Kilo Code 7 and the Continue CLI, which showed as $0 because they moved their logs or changed the format.
+- Counts what Claude Code, Copilot CLI and Qwen Code do in the background, such as summing up a long chat.
+- Counts a copied (forked) session once in opencode and Kimi Code. Rows an earlier version already counted twice stay.
+- Counts only prompts you typed in Claude Code, Codex, Crush, Gemini CLI, Goose and opencode.
+- Factory Droid: splits a session by model, and prices models you use with your own key.
+- Roo Code: no longer counts cached input twice.
+- Reads the logs of OpenClaw 2026.9.2 and of the Antigravity CLI, and the cost VS Code Copilot now saves with a chat.
+- Windows: looks for opencode and Kilo Code in the folder they really use.
+
+- Counts what Claude Code still knows about sessions whose logs it deleted: your prompts, and the tokens of the last session in each folder. This can raise your totals, also the ones you publish.
+- `pt config set sources.estimate_deleted true` estimates what the rest of those sessions cost. Estimates are never published or sent to a company.
+
 ## 0.1.0
 
 The first release.

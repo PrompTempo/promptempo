@@ -18,6 +18,9 @@ from ..base import Adapter, Root
 from ..util import any_ts, clean_project, dicts, first_line, matches, num, obj, read_small, sub, text_of
 
 
+INJECTED = ("<session_context>",)       # like tool results, a 'user' message nobody typed
+
+
 class GeminiCLI(Adapter):
     id, name, vendor = "gemini-cli", "Gemini CLI", "Google"
     experimental = True
@@ -69,9 +72,9 @@ class GeminiCLI(Adapter):
         mid = m.get("id") or f"{sid}:{i}"
         if typ == "user":
             text = text_of(m.get("content"))
-            if text.strip():
+            if not text.lstrip().startswith(INJECTED) and not any("functionResponse" in p for p in dicts(m.get("content"))):
                 c.sess(self.id, sid, title=first_line(text), rank=1, device=dev)
-            c.msg(self.id, mid, sid, ts, "user", len(text), device=dev)
+                c.msg(self.id, mid, sid, ts, "user", len(text), device=dev)
         elif typ == "gemini":
             c.msg(self.id, mid, sid, ts, "assistant", device=dev)
             tok = sub(m, "tokens")

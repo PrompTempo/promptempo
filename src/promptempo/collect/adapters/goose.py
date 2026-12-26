@@ -39,9 +39,12 @@ class Goose(Adapter):
         cols = {t: {r[1] for r in con.execute(f"PRAGMA table_info({t})")} for t in ("sessions", "usage_ledger", "messages")}
         pick = lambda t, names: ", ".join(n if n in cols[t] else f"NULL AS {n}" for n in names)
         if cols["messages"]:
-            for mid, sid, role, content, ts in con.execute(
-                    "SELECT id, session_id, role, content_json, created_timestamp FROM messages WHERE created_timestamp>=?", (since,)):
-                self.message(c, f"{sid}:{mid}", sid, role, content, any_ts(ts), dev)
+            agents = {sid for sid, kind in con.execute(f"SELECT id, {pick('sessions', ['session_type'])} FROM sessions") if kind == "sub_agent"}
+            names = ["id", "session_id", "role", "content_json", "created_timestamp", "metadata_json"]
+            for mid, sid, role, content, ts, about in con.execute(f"SELECT {pick('messages', names)} FROM messages WHERE created_timestamp>=?", (since,)):
+                typed = sid not in agents and (obj(about) or {}).get("userVisible") is not False     # Goose adds the time, compaction requests, ...
+                if typed or role != "user":
+                    self.message(c, f"{sid}:{mid}", sid, role, content, any_ts(ts), dev)
         if cols["usage_ledger"]:
             names = ["id", "session_id", "created_timestamp", "model", "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "cost", "cost_source"]
             for rid, sid, ts, model, inp, out, cr, cw, cost, how in con.execute(
@@ -63,7 +66,7 @@ class Goose(Adapter):
     def message(self, c, key, sid, role, content, ts, dev):
         items = dicts(parsed(content))
         if role == "user":
-            text = "\n".join(str(x.get("text") or "") for x in items if x.get("type") == "text")
+            text = "\n".join(t for x in items if x.get("type") == "text" and not (t := str(x.get("text") or "")).lstrip().startswith("<turn-context>"))
             if text.strip():                    # a user message with only tool results isn't a prompt
                 c.sess(self.id, sid, ts=ts, title=first_line(text), rank=1, device=dev)
                 c.msg(self.id, key, sid, ts, "user", len(text), device=dev)

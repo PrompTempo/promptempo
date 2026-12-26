@@ -1,8 +1,8 @@
 """GitHub Copilot CLI (experimental): ~/.copilot/session-state/<id>/events.jsonl ($COPILOT_HOME).
 
 Each line is {type, id, timestamp, data}. Prompts are user.message, replies assistant.message, tools
-tool.execution_start. Tokens come from session.usage_record (newer, one per call) or session.shutdown
-(older, running totals per model). session-store.db fills in sessions whose log has neither.
+tool.execution_start. Tokens come from session.usage_record (newer, one per call, with compaction only in
+session.compaction_complete) or session.shutdown (older, running totals per model). session-store.db fills in sessions whose log has neither.
 Input includes cache reads and writes, output includes reasoning. 1e11 nano-AIU is one dollar.
 """
 from __future__ import annotations
@@ -81,6 +81,12 @@ class CopilotCLI(Adapter):
             key = f"{acc.get('sourceSessionId') or sid}:{acc.get('sequence')}" if acc.get("sequence") is not None else e.get("id")
             c.usage(self.id, key, sid, ts, u.get("model") or ctx["model"] or "unknown-copilot", inp, out, cr, cw, 0, reasoning=rs,
                     ext_cost=num(nano) / NANO_AIU if nano else None, device=dev)
+        elif t == "session.compaction_complete" and ctx["records"] and sub(d, "compactionTokensUsed"):
+            u = sub(d, "compactionTokensUsed")          # summing up a long chat is billed, but gets no usage record
+            inp, out, cr, cw, rs = self.split(u)
+            nano = sub(u, "copilotUsage").get("totalNanoAiu") or u.get("totalNanoAiu")
+            c.usage(self.id, f"{sid}:compaction:{d.get('compactionAttemptId') or e.get('id')}", sid, ts, u.get("model") or ctx["model"] or "unknown-copilot",
+                    inp, out, cr, cw, 0, reasoning=rs, ext_cost=num(nano) / NANO_AIU if nano else None, device=dev)
         elif t == "session.shutdown" and not ctx["records"]:
             c.sess(self.id, sid, ts=ts, meta={"usage": "totals"}, device=dev)
             for model, m in sub(d, "modelMetrics").items():
